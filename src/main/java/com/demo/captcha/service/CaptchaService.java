@@ -1,6 +1,7 @@
 package com.demo.captcha.service;
 
 import com.demo.captcha.model.CaptchaInfo;
+import com.demo.captcha.store.CaptchaStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -10,6 +11,7 @@ import java.awt.*;
 import java.awt.geom.GeneralPath;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -28,26 +30,22 @@ import java.util.concurrent.ConcurrentHashMap;
 public class CaptchaService {
 
     private final ImageSourceService imageSourceService;
+    private final CaptchaStore store;
 
     // ---- 尺寸常量 ----
     static final int BG_WIDTH   = 320;
     static final int BG_HEIGHT  = 160;
-    static final int PIECE_SIZE = 55;   // 拼图块尺寸（比 Demo 版稍大，更易操作）
+    static final int PIECE_SIZE = 55;   // 拼图块尺寸
     static final int NOTCH      = 9;    // 贝塞尔凸起幅度
 
     // ---- 验证容差 ----
     private static final int TOLERANCE = 10;
 
-    /**
-     * 内存 Map 模拟 Redis
-     * 生产环境替换为：redisTemplate.opsForValue().set(key, value, 60, TimeUnit.SECONDS)
-     */
-    private final Map<String, CaptchaInfo> store = new ConcurrentHashMap<>();
+
 
     // ===================================================
     // 1. 生成
     // ===================================================
-
     public Map<String, String> generate() throws Exception {
         Random random = new Random();
 
@@ -75,7 +73,7 @@ public class CaptchaService {
 
         // 1-6. 存储（生产换 Redis TTL 60s）
         String captchaId = UUID.randomUUID().toString().replace("-", "");
-        store.put(captchaId, new CaptchaInfo(targetX, System.currentTimeMillis(), false));
+        store.save(captchaId, new CaptchaInfo(targetX, System.currentTimeMillis(),true),Duration.ofSeconds(60));
 
         log.info("生成验证码 id={} targetX={} pieceY={}", captchaId, targetX, pieceY);
 
@@ -135,12 +133,10 @@ public class CaptchaService {
      * @param y      左上角 Y
      * @param size   边长
      * @param notch  凸起幅度（正数）
-     * @param forCanvas  true = 在 piece 画布上绘制（坐标从 notch,notch 出发）
      */
     private GeneralPath buildPuzzlePath(int x, int y, int size, int notch) {
         int half = size / 2;
         GeneralPath p = new GeneralPath();
-
         // —— 上边（含向上凸起）——
         p.moveTo(x, y);
         p.lineTo(x + half - notch, y);
@@ -254,10 +250,4 @@ public class CaptchaService {
         return Base64.getEncoder().encodeToString(baos.toByteArray());
     }
 
-    /** 清理过期条目（可配合 @Scheduled 定时调用） */
-    public void cleanExpired() {
-        int before = store.size();
-        store.entrySet().removeIf(e -> e.getValue().isExpired());
-        log.debug("清理过期验证码：{} → {}", before, store.size());
-    }
 }
