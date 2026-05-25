@@ -1,0 +1,20 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: captcha-demo
+
+# 验证码图片来源配置
+captcha:
+  image:
+    # 本地图片目录（绝对路径），支持 jpg/jpeg/png/webp
+    # 留空则跳过本地图片，示例：/opt/captcha/images
+    local-dir: "D:/images"
+    # Unsplash API Access Key（https://unsplash.com/developers 免费申请）
+    # 留空则跳过 Unsplash，直接使用程序生成的渐变背景
+    unsplash-key: ""
+
+logging:
+  level:
+    com.demo.captcha: DEBUG
